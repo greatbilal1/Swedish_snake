@@ -78,6 +78,15 @@ export function fruitIndexFor(applesEaten) {
 }
 
 /**
+ * Font stack that always includes a color-emoji font. Safari renders canvas
+ * emoji with a plain sans-serif stack as a faint monochrome outline (a
+ * "faint circle" instead of the apple), so the emoji fonts must be listed
+ * explicitly.
+ */
+const EMOJI_FONT =
+  '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", ui-sans-serif, system-ui, sans-serif';
+
+/**
  * @param {HTMLCanvasElement} canvas
  */
 export function createRenderer(canvas) {
@@ -301,9 +310,13 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(fx, fy);
     ctx.scale(s * pulse, s * pulse);
-    ctx.font = `${cell * 0.8}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.font = `${cell * 0.8}px ${EMOJI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // Solid fallback fill: if the browser can't render the color emoji it
+    // draws a monochrome glyph — this keeps it dark and clearly visible
+    // instead of inheriting the faint glow gradient.
+    ctx.fillStyle = '#052e16';
     ctx.fillText(fruit.emoji, 0, cell * 0.04);
     ctx.restore();
   }
@@ -768,7 +781,7 @@ export function createRenderer(canvas) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, alpha);
       ctx.translate(x, y);
-      ctx.font = `900 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.font = `900 ${fontSize}px ${EMOJI_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       // Long messages shrink so they still read clearly, even when they're
@@ -778,7 +791,7 @@ export function createRenderer(canvas) {
         const fit = maxW * 0.95;
         if (tw > fit && fontSize > 9) {
           fontSize = Math.max(9, (fontSize * fit) / tw);
-          ctx.font = `900 ${fontSize}px ui-sans-serif, system-ui, sans-serif`;
+          ctx.font = `900 ${fontSize}px ${EMOJI_FONT}`;
         }
       }
       ctx.lineWidth = Math.max(2, f.size / 5);
@@ -854,7 +867,7 @@ export function createRenderer(canvas) {
       ctx.translate(c.x * state.cols * cell, c.y * state.rows * cell);
       ctx.rotate(c.spin);
       if (c.emoji) {
-        ctx.font = `${c.size * 2}px serif`;
+        ctx.font = `${c.size * 2}px ${EMOJI_FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(c.emoji, 0, 0);
