@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="game">
+    <header class="hud">
+      <div class="hud-item">Score <span id="score">0</span></div>
+      <div class="hud-item">Lives <span id="lives">♥♥♥</span></div>
+      <div class="hud-item">Best <span id="high-score">0</span></div>
+      <div class="hud-item">Next <span id="next-fruit">🍏 · 25</span></div>
+    </header>
+
+    <div class="board-wrap">
+      <canvas id="board" aria-label="Snake game board"></canvas>
+
+      <div id="overlay" class="overlay">
+        <h1 id="overlay-title">🐍 Snake</h1>
+        <p id="overlay-message">Press any arrow key or tap to start</p>
+        <button id="overlay-button" class="btn" hidden>Play again</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="dpad">
+        <button class="btn dpad-btn" data-dir="up" aria-label="Up">▲</button>
+        <button class="btn dpad-btn" data-dir="left" aria-label="Left">◀</button>
+        <button class="btn dpad-btn" data-dir="down" aria-label="Down">▼</button>
+        <button class="btn dpad-btn" data-dir="right" aria-label="Right">▶</button>
+      </div>
+      <button id="pause" class="btn">Pause</button>
+      <button id="mute" class="btn" aria-label="Toggle sound">🔊</button>
+    </div>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
