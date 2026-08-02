@@ -40,13 +40,12 @@
 export const FRUIT_EVERY = 25;
 
 /**
- * Fruit rotation — 22 fruit types ready to go. The fruit on screen changes
+ * Fruit rotation — 21 fruit types ready to go. The fruit on screen changes
  * every FRUIT_EVERY apples eaten (index = fruitIndexFor(applesEaten)).
  * @type {ReadonlyArray<{emoji: string, glow: string}>}
  */
 export const FRUITS = Object.freeze([
   { emoji: '🍎', glow: '#f43f5e' },
-  { emoji: '🍏', glow: '#4ade80' },
   { emoji: '🍌', glow: '#facc15' },
   { emoji: '🍇', glow: '#a855f7' },
   { emoji: '🍓', glow: '#fb7185' },
@@ -108,6 +107,11 @@ export function createRenderer(canvas) {
   let popHead = null;
   /** @type {import('./game.js').Point | null} */
   let lastFood = null;
+
+  // --- Snake face animation -------------------------------------------------
+  /** @type {'normal' | 'happy' | 'dead'} */
+  let faceMode = 'normal';
+  let faceUntil = 0;
 
   /** Ease-out curve for segment interpolation. @param {number} t */
   const ease = (t) => 1 - Math.pow(1 - t, 2);
@@ -305,7 +309,7 @@ export function createRenderer(canvas) {
   }
 
   /**
-   * Snake body with rounded gradient segments, directional head, a
+   * Snake body with alternating two-tone segments, directional head, a
    * celebration wiggle, and a growth pulse at the tail after eating.
    * When the head pops off (crash), the body is drawn headless while the
    * head flies away on its own.
@@ -368,13 +372,6 @@ export function createRenderer(canvas) {
     const start = headOff ? 1 : 0;
     const tail = pts[n - 1];
     if (n - start >= 2) {
-      const grad = ctx.createLinearGradient(
-        pts[start].x, pts[start].y,
-        tail.x, tail.y,
-      );
-      grad.addColorStop(0, '#4ade80');
-      grad.addColorStop(1, '#15803d');
-
       // Base: a continuous darker-green connector that bridges the gaps
       // between beads, so a long snake never falls apart visually.
       ctx.save();
@@ -388,13 +385,15 @@ export function createRenderer(canvas) {
       ctx.stroke();
       ctx.restore();
 
-      // Beads: rounded segments with a small gap between them, filled with
-      // the smooth head→tail gradient (no harsh color alternation).
+      // Beads: rounded segments with a small gap between them. Alternating
+      // light/dark shades plus a thin outline keep every segment easy to
+      // pick out, so a long snake never blurs into one unreadable stripe.
       const inset = cell * 0.12;
       const radius = cell * 0.3;
-      ctx.fillStyle = grad;
+      const shades = ['#4ade80', '#22c55e'];
       for (let i = start; i < n; i++) {
         const p = pts[i];
+        ctx.fillStyle = shades[i % 2];
         ctx.beginPath();
         roundedRect(
           p.x - cell / 2 + inset,
@@ -404,6 +403,9 @@ export function createRenderer(canvas) {
           radius,
         );
         ctx.fill();
+        ctx.strokeStyle = 'rgba(20, 83, 45, 0.55)';
+        ctx.lineWidth = Math.max(1, cell * 0.045);
+        ctx.stroke();
       }
     }
 
@@ -433,8 +435,8 @@ export function createRenderer(canvas) {
   }
 
   /**
-   * Distinct head: eyes (whites + pupils) and a flicking tongue oriented by
-   * the current direction.
+   * Distinctive head: expressive face (happy when eating, dazed when dead,
+   * blinking while moving) and a flicking tongue oriented by direction.
    * @param {GameState} state
    * @param {{x: number, y: number}} p
    * @param {number} cell
@@ -484,31 +486,82 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
 
-    // Eye whites.
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(ex1, ey1, cell * 0.16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(ex2, ey2, cell * 0.16, 0, Math.PI * 2);
-    ctx.fill();
+    // Face state — 'happy' right after eating, 'dead' after losing a life,
+    // otherwise 'normal' with a gentle blink while moving.
+    const face = now < faceUntil ? faceMode : 'normal';
 
-    // Pupils shifted slightly forward.
-    let px = 0;
-    let py = 0;
-    switch (dir) {
-      case 'right': px = cell * 0.06; break;
-      case 'left': px = -cell * 0.06; break;
-      case 'up': py = -cell * 0.06; break;
-      case 'down': py = cell * 0.06; break;
+    if (face === 'happy') {
+      // Happy closed eyes (^) and a big smile.
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = Math.max(1.5, cell * 0.07);
+      ctx.lineCap = 'round';
+      for (const [ex, ey] of [[ex1, ey1], [ex2, ey2]]) {
+        ctx.beginPath();
+        ctx.arc(ex, ey + cell * 0.05, cell * 0.13, Math.PI * 1.05, Math.PI * 1.95);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y + cell * 0.06, cell * 0.15, 0, Math.PI);
+      ctx.stroke();
+    } else if (face === 'dead') {
+      // Dazed X eyes and a small open mouth.
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = Math.max(1.5, cell * 0.07);
+      ctx.lineCap = 'round';
+      for (const [ex, ey] of [[ex1, ey1], [ex2, ey2]]) {
+        const r = cell * 0.11;
+        ctx.beginPath();
+        ctx.moveTo(ex - r, ey - r);
+        ctx.lineTo(ex + r, ey + r);
+        ctx.moveTo(ex + r, ey - r);
+        ctx.lineTo(ex - r, ey + r);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#052e16';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y + cell * 0.18, cell * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Normal eyes with a periodic blink.
+      const blink = now % 2400 < 140;
+      if (blink) {
+        ctx.strokeStyle = '#052e16';
+        ctx.lineWidth = Math.max(1.5, cell * 0.07);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex1 - cell * 0.12, ey1);
+        ctx.lineTo(ex1 + cell * 0.12, ey1);
+        ctx.moveTo(ex2 - cell * 0.12, ey2);
+        ctx.lineTo(ex2 + cell * 0.12, ey2);
+        ctx.stroke();
+      } else {
+        // Eye whites.
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex1, ey1, cell * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(ex2, ey2, cell * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pupils shifted slightly forward.
+        let px = 0;
+        let py = 0;
+        switch (dir) {
+          case 'right': px = cell * 0.06; break;
+          case 'left': px = -cell * 0.06; break;
+          case 'up': py = -cell * 0.06; break;
+          case 'down': py = cell * 0.06; break;
+        }
+        ctx.fillStyle = '#052e16';
+        ctx.beginPath();
+        ctx.arc(ex1 + px, ey1 + py, cell * 0.085, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(ex2 + px, ey2 + py, cell * 0.085, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    ctx.fillStyle = '#052e16';
-    ctx.beginPath();
-    ctx.arc(ex1 + px, ey1 + py, cell * 0.085, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(ex2 + px, ey2 + py, cell * 0.085, 0, Math.PI * 2);
-    ctx.fill();
   }
 
   /**
@@ -540,26 +593,27 @@ export function createRenderer(canvas) {
     ctx.arc(0, 0, cell * 0.42, 0, Math.PI * 2);
     ctx.fill();
 
-    // Surprised eyes.
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(-cell * 0.14, -cell * 0.13, cell * 0.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cell * 0.14, -cell * 0.13, cell * 0.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#052e16';
-    ctx.beginPath();
-    ctx.arc(-cell * 0.14, -cell * 0.1, cell * 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cell * 0.14, -cell * 0.1, cell * 0.08, 0, Math.PI * 2);
-    ctx.fill();
+    // Knocked-out X eyes.
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = Math.max(1.5, cell * 0.07);
+    ctx.lineCap = 'round';
+    for (const [ex, ey] of [
+      [-cell * 0.14, -cell * 0.13],
+      [cell * 0.14, -cell * 0.13],
+    ]) {
+      const r = cell * 0.11;
+      ctx.beginPath();
+      ctx.moveTo(ex - r, ey - r);
+      ctx.lineTo(ex + r, ey + r);
+      ctx.moveTo(ex + r, ey - r);
+      ctx.lineTo(ex - r, ey + r);
+      ctx.stroke();
+    }
 
-    // Surprised open mouth.
+    // Small open mouth.
     ctx.fillStyle = '#052e16';
     ctx.beginPath();
-    ctx.arc(0, cell * 0.17, cell * 0.12, 0, Math.PI * 2);
+    ctx.arc(0, cell * 0.17, cell * 0.09, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -742,6 +796,18 @@ export function createRenderer(canvas) {
     shakeMag = mag;
   }
 
+  /** Happy face: the snake grins right after eating. */
+  function faceHappy() {
+    faceMode = 'happy';
+    faceUntil = performance.now() + 450;
+  }
+
+  /** Dazed/dead face: the snake is knocked out after losing a life. */
+  function faceDead() {
+    faceMode = 'dead';
+    faceUntil = performance.now() + 1600;
+  }
+
   /**
    * @param {number} cell
    * @param {number} dt
@@ -819,7 +885,19 @@ export function createRenderer(canvas) {
     popHead = null;
     lastFood = null;
     foodSpawnAt = 0;
+    faceMode = 'normal';
+    faceUntil = 0;
   }
 
-  return { draw, burst, celebrate, shake, reset, headPop, floatText };
+  return {
+    draw,
+    burst,
+    celebrate,
+    shake,
+    reset,
+    headPop,
+    floatText,
+    faceHappy,
+    faceDead,
+  };
 }

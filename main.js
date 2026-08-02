@@ -117,6 +117,7 @@ function gameOver() {
   // Death animation: the loop keeps drawing briefly so the head pops off
   // and the screen shake settles, then it stops on its own.
   renderer.shake(14);
+  renderer.faceDead();
   if (state.snake.length > 0) {
     renderer.headPop(state.snake[0].x, state.snake[0].y, state.direction);
     renderer.floatText('Game Over!', state.snake[0].x, state.snake[0].y, '#f87171', 1.4);
@@ -188,6 +189,7 @@ function loop(now) {
         // invulnerable while the player steers away.
         audio.play('crash');
         renderer.shake(10);
+        renderer.faceDead();
         if (state.snake.length > 0) {
           renderer.headPop(state.snake[0].x, state.snake[0].y, state.direction);
           renderer.floatText('Ouch!', state.snake[0].x, state.snake[0].y, '#f87171', 1);
@@ -195,6 +197,7 @@ function loop(now) {
       }
       if (state.score > prevScore) {
         audio.play('eat');
+        renderer.faceHappy();
         if (eatenAt !== null) {
           renderer.burst(eatenAt.x, eatenAt.y);
           // Comic words are occasional (every ~3rd apple) and never during a
