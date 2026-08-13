@@ -78,6 +78,19 @@ export function fruitIndexFor(applesEaten) {
 }
 
 /**
+ * Snake color themes. Each maps the palette where the segments, base connector,
+ * and head detail live. Keys match `THEMES` in settings.js.
+ * @type {Readonly<Record<string, {seg1: string, seg2: string, base: string, detail: string}>>}
+ */
+export const SNAKE_THEMES = Object.freeze({
+  emerald: { seg1: '#4ade80', seg2: '#22c55e', base: '#14532d', detail: '#052e16' },
+  ocean: { seg1: '#38bdf8', seg2: '#0ea5e9', base: '#0c4a6e', detail: '#082f49' },
+  candy: { seg1: '#f472b6', seg2: '#ec4899', base: '#831843', detail: '#4c0519' },
+  gold: { seg1: '#facc15', seg2: '#eab308', base: '#713f12', detail: '#422006' },
+  royal: { seg1: '#a78bfa', seg2: '#8b5cf6', base: '#4c1d95', detail: '#2e1065' },
+});
+
+/**
  * Font stack that always includes a color-emoji font. Safari renders canvas
  * emoji with a plain sans-serif stack as a faint monochrome outline (a
  * "faint circle" instead of the apple), so the emoji fonts must be listed
@@ -88,9 +101,12 @@ const EMOJI_FONT =
 
 /**
  * @param {HTMLCanvasElement} canvas
+ * @param {string} [theme] snake color theme key (see SNAKE_THEMES)
  */
-export function createRenderer(canvas) {
+export function createRenderer(canvas, theme = 'emerald') {
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+  /** Current snake palette. @type {{seg1: string, seg2: string, base: string, detail: string}} */
+  let snakeTheme = SNAKE_THEMES[theme] ?? SNAKE_THEMES.emerald;
 
   // --- Smooth-movement interpolation -------------------------------------
   /** @type {import('./game.js').Point[] | null} */
@@ -390,7 +406,7 @@ export function createRenderer(canvas) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#14532d';
+      ctx.strokeStyle = snakeTheme.base;
       ctx.lineWidth = cell * 0.45;
       ctx.beginPath();
       ctx.moveTo(pts[start].x, pts[start].y);
@@ -403,7 +419,7 @@ export function createRenderer(canvas) {
       // pick out, so a long snake never blurs into one unreadable stripe.
       const inset = cell * 0.12;
       const radius = cell * 0.3;
-      const shades = ['#4ade80', '#22c55e'];
+      const shades = [snakeTheme.seg1, snakeTheme.seg2];
       for (let i = start; i < n; i++) {
         const p = pts[i];
         ctx.fillStyle = shades[i % 2];
@@ -416,7 +432,7 @@ export function createRenderer(canvas) {
           radius,
         );
         ctx.fill();
-        ctx.strokeStyle = 'rgba(20, 83, 45, 0.55)';
+        ctx.strokeStyle = snakeTheme.base + '8c'; // ~55% alpha
         ctx.lineWidth = Math.max(1, cell * 0.045);
         ctx.stroke();
       }
@@ -505,7 +521,7 @@ export function createRenderer(canvas) {
 
     if (face === 'happy') {
       // Happy closed eyes (^) and a big smile.
-      ctx.strokeStyle = '#052e16';
+      ctx.strokeStyle = 'snakeTheme.detail';
       ctx.lineWidth = Math.max(1.5, cell * 0.07);
       ctx.lineCap = 'round';
       for (const [ex, ey] of [[ex1, ey1], [ex2, ey2]]) {
@@ -518,7 +534,7 @@ export function createRenderer(canvas) {
       ctx.stroke();
     } else if (face === 'dead') {
       // Dazed X eyes and a small open mouth.
-      ctx.strokeStyle = '#052e16';
+      ctx.strokeStyle = 'snakeTheme.detail';
       ctx.lineWidth = Math.max(1.5, cell * 0.07);
       ctx.lineCap = 'round';
       for (const [ex, ey] of [[ex1, ey1], [ex2, ey2]]) {
@@ -530,7 +546,7 @@ export function createRenderer(canvas) {
         ctx.lineTo(ex - r, ey + r);
         ctx.stroke();
       }
-      ctx.fillStyle = '#052e16';
+      ctx.fillStyle = 'snakeTheme.detail';
       ctx.beginPath();
       ctx.arc(p.x, p.y + cell * 0.18, cell * 0.09, 0, Math.PI * 2);
       ctx.fill();
@@ -538,7 +554,7 @@ export function createRenderer(canvas) {
       // Normal eyes with a periodic blink.
       const blink = now % 2400 < 140;
       if (blink) {
-        ctx.strokeStyle = '#052e16';
+        ctx.strokeStyle = 'snakeTheme.detail';
         ctx.lineWidth = Math.max(1.5, cell * 0.07);
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -566,7 +582,7 @@ export function createRenderer(canvas) {
           case 'up': py = -cell * 0.06; break;
           case 'down': py = cell * 0.06; break;
         }
-        ctx.fillStyle = '#052e16';
+        ctx.fillStyle = 'snakeTheme.detail';
         ctx.beginPath();
         ctx.arc(ex1 + px, ey1 + py, cell * 0.085, 0, Math.PI * 2);
         ctx.fill();
@@ -601,13 +617,13 @@ export function createRenderer(canvas) {
     ctx.scale(scale, scale);
 
     // Head circle.
-    ctx.fillStyle = '#4ade80';
+    ctx.fillStyle = snakeTheme.seg1;
     ctx.beginPath();
     ctx.arc(0, 0, cell * 0.42, 0, Math.PI * 2);
     ctx.fill();
 
     // Knocked-out X eyes.
-    ctx.strokeStyle = '#052e16';
+    ctx.strokeStyle = 'snakeTheme.detail';
     ctx.lineWidth = Math.max(1.5, cell * 0.07);
     ctx.lineCap = 'round';
     for (const [ex, ey] of [
@@ -624,7 +640,7 @@ export function createRenderer(canvas) {
     }
 
     // Small open mouth.
-    ctx.fillStyle = '#052e16';
+    ctx.fillStyle = 'snakeTheme.detail';
     ctx.beginPath();
     ctx.arc(0, cell * 0.17, cell * 0.09, 0, Math.PI * 2);
     ctx.fill();
@@ -902,6 +918,14 @@ export function createRenderer(canvas) {
     faceUntil = 0;
   }
 
+  /**
+   * Switch the snake color theme live (e.g. from the options panel).
+   * @param {string} theme
+   */
+  function setTheme(theme) {
+    snakeTheme = SNAKE_THEMES[theme] ?? SNAKE_THEMES.emerald;
+  }
+
   return {
     draw,
     burst,
@@ -912,5 +936,6 @@ export function createRenderer(canvas) {
     floatText,
     faceHappy,
     faceDead,
+    setTheme,
   };
 }

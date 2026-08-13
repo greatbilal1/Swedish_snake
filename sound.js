@@ -13,6 +13,15 @@ export function createAudio(initiallyMuted = false) {
   /** @type {GainNode | null} */
   let master = null;
   let muted = initiallyMuted;
+  let volume = 1;
+
+  /**
+   * Apply the effective output level (0 when muted, else the volume).
+   */
+  function applyGain() {
+    if (!master) return;
+    master.gain.value = muted ? 0 : volume;
+  }
 
   /**
    * Lazily create / resume the AudioContext on the first user gesture
@@ -31,7 +40,7 @@ export function createAudio(initiallyMuted = false) {
     try {
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 1;
+      applyGain();
       master.connect(ctx.destination);
     } catch {
       ctx = null;
@@ -139,8 +148,17 @@ export function createAudio(initiallyMuted = false) {
    */
   function setMuted(value) {
     muted = value;
-    if (master) master.gain.value = value ? 0 : 1;
+    applyGain();
   }
 
-  return { play, setMuted, get muted() { return muted; } };
+  /**
+   * Set the master volume (0..1). Clamped defensively.
+   * @param {number} value
+   */
+  function setVolume(value) {
+    volume = Math.max(0, Math.min(1, value));
+    applyGain();
+  }
+
+  return { play, setMuted, setVolume, get muted() { return muted; } };
 }

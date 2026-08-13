@@ -28,6 +28,7 @@
  *   selfGrace: number,
  *   milestoneTier: number,
  *   applesEaten: number,
+ *   difficulty: Difficulty,
  * }} GameState
  */
 
@@ -38,16 +39,102 @@ export const OPPOSITE = Object.freeze({
   right: 'left',
 });
 
-export const START_SPEED = 150; // ms per tick
-export const MIN_SPEED = 60;
-export const SPEED_STEP = 5; // gentler speed-up (halved) so long snakes stay playable
-export const SPEED_EVERY = 5; // speed up every N points
-export const MAX_SPEEDUP_SCORE = 70; // no more speed-ups past this score
+// --- Difficulty configuration ------------------------------------------------
+//
+// The player-facing knobs (board size, lives, forgiveness windows, speed curve)
+// all live in a Difficulty config instead of being hard-coded, so the game can
+// offer a real choice of stakes. Each config shades the classic Snake formula
+// toward "casual" (forgiving) or "hardcore" (punishing).
+
+/** @typedef {'casual'|'classic'|'hardcore'} DifficultyKey */
+
+/**
+ * @typedef {{
+ *   key: DifficultyKey,
+ *   label: string,
+ *   description: string,
+ *   cols: number,
+ *   rows: number,
+ *   lives: number,
+ *   graceMs: number,        // post-crash invulnerability (ms)
+ *   selfGraceMs: number,    // self-collision forgiveness window (ms)
+ *   wallGraceMs: number,    // wall "press" forgiveness window (ms)
+ *   startSpeed: number,     // ms per tick at the start
+ *   minSpeed: number,       // fastest the snake gets
+ *   speedStep: number,      // ms shaved off per speed-up
+ *   speedEvery: number,     // speed up every N points
+ *   maxSpeedupScore: number,// no more speed-ups past this score
+ * }} Difficulty
+ */
+
+export const DIFFICULTIES = Object.freeze({
+  casual: Object.freeze({
+    key: 'casual',
+    label: 'Casual',
+    description: '3 lives, forgiving walls, room to breathe',
+    cols: 20,
+    rows: 20,
+    lives: 3,
+    graceMs: 2000,
+    selfGraceMs: 200,
+    wallGraceMs: 200,
+    startSpeed: 150,
+    minSpeed: 60,
+    speedStep: 5,
+    speedEvery: 5,
+    maxSpeedupScore: 70,
+  }),
+  classic: Object.freeze({
+    key: 'classic',
+    label: 'Classic',
+    description: 'Nokia-flavored: 3 lives, instant wall death',
+    cols: 20,
+    rows: 20,
+    lives: 3,
+    graceMs: 1500,
+    selfGraceMs: 0,
+    wallGraceMs: 0,
+    startSpeed: 140,
+    minSpeed: 60,
+    speedStep: 6,
+    speedEvery: 5,
+    maxSpeedupScore: 80,
+  }),
+  hardcore: Object.freeze({
+    key: 'hardcore',
+    label: 'Hardcore',
+    description: 'One life, no mercy, faster snake',
+    cols: 24,
+    rows: 24,
+    lives: 1,
+    graceMs: 0,
+    selfGraceMs: 0,
+    wallGraceMs: 0,
+    startSpeed: 130,
+    minSpeed: 50,
+    speedStep: 5,
+    speedEvery: 4,
+    maxSpeedupScore: 90,
+  }),
+});
+
+export const DEFAULT_DIFFICULTY = DIFFICULTIES.casual;
+
+/** All difficulty keys, ordered for menu rendering. @type {ReadonlyArray<DifficultyKey>} */
+export const DIFFICULTY_KEYS = Object.freeze(['casual', 'classic', 'hardcore']);
+
+// Backward-compatible aliases (the tests and older callers reference these
+// directly; each now reports the casual difficulty's value).
+export const START_SPEED = DIFFICULTIES.casual.startSpeed; // ms per tick
+export const MIN_SPEED = DIFFICULTIES.casual.minSpeed;
+export const SPEED_STEP = DIFFICULTIES.casual.speedStep;
+export const SPEED_EVERY = DIFFICULTIES.casual.speedEvery;
+export const MAX_SPEEDUP_SCORE = DIFFICULTIES.casual.maxSpeedupScore;
 export const MAX_QUEUE = 2;
-export const START_LIVES = 3;
-export const GRACE_MS = 2000; // 2s invulnerability after losing a life
-export const SELF_GRACE_MS = 200; // 0.2s window when touching your own body
-export const WALL_GRACE_MS = 200; // 0.2s forgiving-edge window to steer away
+export const START_LIVES = DIFFICULTIES.casual.lives;
+export const GRACE_MS = DIFFICULTIES.casual.graceMs; // 2s invulnerability after losing a life
+export const SELF_GRACE_MS = DIFFICULTIES.casual.selfGraceMs; // 0.2s window when touching your own body
+export const WALL_GRACE_MS = DIFFICULTIES.casual.wallGraceMs; // 0.2s forgiving-edge window to steer away
 // (silent — the player sees no warning; the crash just happens 0.2s late)
 export const MILESTONE_EVERY = 10; // celebration every N apples
 export const SPECIAL_MILESTONES = Object.freeze([25, 50, 75, 100, 125, 150]); // extra-big celebrations
@@ -56,11 +143,16 @@ export const MAX_HIGH_SCORE = 9_999_999;
 
 /**
  * Create the initial game state with the snake centered and a food cell.
- * @param {number} [cols]
+ * @param {DifficultyKey|Difficulty|number} [difficulty] a difficulty key,
+ *   a resolvable Difficulty object, or the legacy board cols (number) for
+ *   backward compatibility; defaults to DEFAULT_DIFFICULTY
  * @param {number} [rows]
  * @returns {GameState}
  */
-export function createInitialState(cols = 20, rows = 20) {
+export function createInitialState(difficulty = DEFAULT_DIFFICULTY.key, rows) {
+  const config = resolveDifficulty(difficulty);
+  const cols = config.cols;
+  rows = rows ?? config.rows;
   const cx = Math.floor(cols / 2);
   const cy = Math.floor(rows / 2);
   const snake = [
@@ -77,17 +169,41 @@ export function createInitialState(cols = 20, rows = 20) {
     queue: [],
     food: { x: 0, y: 0 },
     score: 0,
-    speed: START_SPEED,
+    speed: config.startSpeed,
     status: 'idle',
-    lives: START_LIVES,
+    lives: config.lives,
     graceMs: 0,
     wallGrace: 0,
     selfGrace: 0,
     milestoneTier: 0,
     applesEaten: 0,
+    difficulty: config,
   };
   state.food = spawnFood(state);
   return state;
+}
+
+/**
+ * Resolve a difficulty argument (key, object, or legacy numeric cols) into a
+ * Difficulty config. Anything unrecognized falls back to the default so a bad
+ * persisted setting never crashes the game.
+ * @param {DifficultyKey|Difficulty|number} difficulty
+ * @returns {Difficulty}
+ */
+export function resolveDifficulty(difficulty = DEFAULT_DIFFICULTY.key) {
+  if (typeof difficulty === 'object' && difficulty !== null && difficulty.key) {
+    return DIFFICULTIES[difficulty.key] ?? DEFAULT_DIFFICULTY;
+  }
+  if (typeof difficulty === 'string' && DIFFICULTIES[difficulty]) {
+    return DIFFICULTIES[difficulty];
+  }
+  // Legacy callers passed (cols, rows) as numbers — for them keep the default
+  // difficulty but honor the requested board size.
+  if (typeof difficulty === 'number') {
+    const config = { ...DEFAULT_DIFFICULTY, cols: difficulty };
+    return Object.freeze(config);
+  }
+  return DEFAULT_DIFFICULTY;
 }
 
 /**
@@ -202,19 +318,19 @@ function bodyHit(state, head) {
 /**
  * Advance the game by one tick. Returns a new state.
  *
- * Lives: the snake starts with START_LIVES lives. A crash (wall after the
+ * Lives: the snake starts with config.lives lives. A crash (wall after the
  * grace window, or a self-collision after its own grace window) costs one
- * life and starts a 2s invulnerability window during which the snake stays
- * exactly where it crashed while the player steers away. Losing the final
- * life ends the game.
+ * life and starts an invulnerability window (config.graceMs) during which the
+ * snake stays exactly where it crashed while the player steers away. Losing
+ * the final life ends the game.
  *
- * Forgiving edges: the first time the head reaches a wall the snake stays
- * pressed against it for a short 0.2s window before crashing. The window is
- * silent and invisible — the player just gets a moment to turn away. If the
- * window expires without a turn, the crash applies.
+ * Forgiving edges: when the config grants a wall window (casual), the first
+ * time the head reaches a wall the snake stays pressed against it for that
+ * short window before crashing — a silent moment to turn away. If the window
+ * is zero (classic / hardcore) the wall is instant death.
  *
- * Self-collisions: touching your own body parks the snake for a short 0.2s
- * window (same idea as the wall) so the player gets a moment to wriggle free.
+ * Self-collisions: same idea — a config.graceMs window to wriggle free, or
+ * instant if the config disables it.
  *
  * Growth: eating adds the new segment at the back — the head advances into
  * the food cell while the tail stays planted, so the body extends from the
@@ -224,11 +340,12 @@ function bodyHit(state, head) {
  */
 export function tick(state) {
   if (state.status !== 'running') return state;
+  const config = state.difficulty ?? DEFAULT_DIFFICULTY;
   let next = consumeInput(state);
 
   // Invulnerability after losing a life: stay put and let the player steer.
   // graceMs counts down in milliseconds (decremented by the tick duration)
-  // so the window is a constant 2s regardless of the current speed.
+  // so the window is constant regardless of the current speed.
   if (next.graceMs > 0) {
     const graceMs = next.graceMs - next.speed;
     if (graceMs > 0) {
@@ -241,30 +358,35 @@ export function tick(state) {
   const head = nextHead(next);
   const out = hitsWall(next, head);
 
-  // Forgiving edges: press the wall for a short window before crashing.
-  // wallGrace counts down in milliseconds (decremented by the tick duration)
-  // so the window is a constant 0.2s regardless of the current speed.
+  // Forgiving edges: press the wall for a short window before crashing, but
+  // only when the difficulty enables it — otherwise the wall is instant death.
   if (out) {
-    if (next.wallGrace > 0) {
-      const wallGrace = next.wallGrace - next.speed;
-      if (wallGrace <= 0) return crash(next);
-      return { ...next, wallGrace, milestoneTier: 0 };
+    if (config.wallGraceMs > 0) {
+      if (next.wallGrace > 0) {
+        const wallGrace = next.wallGrace - next.speed;
+        if (wallGrace <= 0) return crash(next);
+        return { ...next, wallGrace, milestoneTier: 0 };
+      }
+      return { ...next, wallGrace: config.wallGraceMs, milestoneTier: 0 };
     }
-    return { ...next, wallGrace: WALL_GRACE_MS, milestoneTier: 0 };
+    return crash(next);
   }
 
   // Steered away from the wall — clear any pending wall window.
   const clear = next.wallGrace > 0 ? { ...next, wallGrace: 0 } : next;
 
-  // Touching your own body: park for a short 0.2s window so the player can
-  // steer away; if the window expires the crash applies.
+  // Touching your own body: park for a short window so the player can steer
+  // away — instant collision when the difficulty disables the window.
   if (bodyHit(clear, head)) {
-    if (clear.selfGrace > 0) {
-      const selfGrace = clear.selfGrace - clear.speed;
-      if (selfGrace <= 0) return crash(clear);
-      return { ...clear, selfGrace, milestoneTier: 0 };
+    if (config.selfGraceMs > 0) {
+      if (clear.selfGrace > 0) {
+        const selfGrace = clear.selfGrace - clear.speed;
+        if (selfGrace <= 0) return crash(clear);
+        return { ...clear, selfGrace, milestoneTier: 0 };
+      }
+      return { ...clear, selfGrace: config.selfGraceMs, milestoneTier: 0 };
     }
-    return { ...clear, selfGrace: SELF_GRACE_MS, milestoneTier: 0 };
+    return crash(clear);
   }
 
   // The head moved to a valid cell — clear any pending self-collision window.
@@ -284,8 +406,8 @@ export function tick(state) {
     applesEaten += 1;
     if (applesEaten % MILESTONE_EVERY === 0) milestoneTier = 1;
     if (SPECIAL_MILESTONES.includes(applesEaten)) milestoneTier = 2;
-    if (score <= MAX_SPEEDUP_SCORE && score % SPEED_EVERY === 0) {
-      speed = Math.max(MIN_SPEED, speed - SPEED_STEP);
+    if (score <= config.maxSpeedupScore && score % config.speedEvery === 0) {
+      speed = Math.max(config.minSpeed, speed - config.speedStep);
     }
   } else {
     snake.pop(); // remove tail
@@ -307,17 +429,26 @@ export function tick(state) {
  * @returns {GameState}
  */
 function crash(state) {
+  const config = state.difficulty ?? DEFAULT_DIFFICULTY;
   if (state.lives > 1) {
     return {
       ...state,
       lives: state.lives - 1,
-      graceMs: GRACE_MS,
+      graceMs: config.graceMs,
       wallGrace: 0,
       selfGrace: 0,
       milestoneTier: 0,
     };
   }
-  return { ...state, status: 'over', wallGrace: 0, selfGrace: 0, milestoneTier: 0 };
+  return {
+    ...state,
+    status: 'over',
+    lives: 0,
+    graceMs: 0,
+    wallGrace: 0,
+    selfGrace: 0,
+    milestoneTier: 0,
+  };
 }
 
 /**

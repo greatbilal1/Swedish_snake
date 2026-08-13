@@ -16,8 +16,22 @@ python3 -m http.server 8000
 - **Arrows / WASD** — steer
 - **Touch swipe** — steer on mobile
 - **On-screen D-pad** — buttons for touch/trackpad use
-- **Pause / Resume** — button, or any arrow key while paused
+- **P / Esc** — pause / resume
 - **🔊 / 🔇** — mute toggle (persisted in `localStorage`)
+- **Enter / Space** — start or play again; **Esc** — back to menu
+
+## Menus & options
+
+- **Main menu lobby** — Play, How to play, Options, plus your best score with its
+  date. A **High scores** button reveals the top-10 leaderboard (score + date).
+- **Difficulty** — Casual (3 lives, forgiving walls), Classic (3 lives, instant
+  wall death), or Hardcore (one life, no mercy, faster, bigger board). Affects
+  lives, board size, grace windows, and the speed curve.
+- **Snake color** — pick from 5 palettes live.
+- **Volume slider** (not just mute), **countdown on/off**, **reduce motion**.
+- Every setting and your lifetime stats are persisted validated in `localStorage`.
+- **Results screen** after each run: score, best, longest snake, a "New Record 🏆"
+  badge, and the top-10 high-score list with dates.
 
 ## Features
 
@@ -52,11 +66,12 @@ Canonical Snake (Nokia, BBC Micro 1982): continuous head movement, growth on eat
 
 | File | Responsibility |
 |------|----------------|
-| `game.js` | Pure game logic + state (no DOM — unit-testable) |
-| `renderer.js` | Canvas drawing (interpolation, effects), DPR-aware |
-| `input.js` | Keyboard + touch swipe handling |
-| `sound.js` | Synthesized WebAudio sound effects |
-| `main.js` | Controller: game loop, start/pause/restart, HUD, effects wiring |
+| `game.js` | Pure game logic + state + difficulty config (no DOM — unit-testable) |
+| `renderer.js` | Canvas drawing (interpolation, effects, themes), DPR-aware |
+| `input.js` | Keyboard (steer + pause keys) + touch swipe handling |
+| `sound.js` | Synthesized WebAudio sound effects + volume |
+| `settings.js` | Validated persistence for options + lifetime stats |
+| `main.js` | Controller: game loop, menus, options, results, HUD, effects wiring |
 | `game.test.js` | Unit tests (Node built-in test runner) |
 
 ## Checks

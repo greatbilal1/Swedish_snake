@@ -2,39 +2,163 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Snake</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="game">
-    <header class="hud">
-      <div class="hud-item">Score <span id="score">0</span></div>
-      <div class="hud-item">Lives <span id="lives">♥♥♥</span></div>
-      <div class="hud-item">Best <span id="high-score">0</span></div>
-      <div class="hud-item">Next <span id="next-fruit">🍎 · 25</span></div>
-    </header>
+  <!-- Draggable strip for the macOS app's hidden title bar (ignored in browsers). -->
+  <div class="drag-region" aria-hidden="true"></div>
+  <main class="game" id="app">
+    <!-- ============ MAIN MENU ============ -->
+    <section class="screen menu-screen" id="menu-screen" aria-label="Main menu">
+      <h1 class="logo"><span class="logo-snake">🐍</span> Snake</h1>
+      <p class="tagline">Eat. Grow. Don't crash.</p>
 
-    <div class="board-wrap">
-      <canvas id="board" aria-label="Snake game board"></canvas>
+      <div class="menu-records">
+        <div class="record-item">Best <span id="menu-best">0</span><span class="record-date" id="menu-best-date"></span></div>
+      </div>
 
-      <div id="overlay" class="overlay">
-        <h1 id="overlay-title">🐍 Snake</h1>
-        <p id="overlay-message">Press any arrow key or tap to start</p>
-        <button id="overlay-button" class="btn" hidden>Play again</button>
+      <div class="menu-actions">
+        <button id="menu-play" class="btn btn-primary" autofocus>▶ &nbsp;Play</button>
+        <button id="menu-howto" class="btn">How to play</button>
+        <button id="menu-options" class="btn">Options</button>
+        <button id="menu-highscores" class="btn">High scores</button>
+      </div>
+
+      <div class="highscores hidden" id="highscores">
+        <h3>High scores</h3>
+        <ol id="highscore-list"></ol>
+      </div>
+
+      <p class="menu-hint">Arrows / WASD to steer · Space, P or Esc to pause</p>
+    </section>
+
+    <!-- ============ GAME SCREEN ============ -->
+    <section class="screen game-screen hidden" id="game-screen">
+      <header class="hud">
+        <div class="hud-item">Score <span id="score">0</span></div>
+        <div class="hud-item">Lives <span id="lives">♥♥♥</span></div>
+        <div class="hud-item">Best <span id="high-score">0</span></div>
+        <div class="hud-item">Next <span id="next-fruit">🍎 · 25</span></div>
+      </header>
+
+      <div class="board-wrap">
+        <canvas id="board" aria-label="Snake game board"></canvas>
+
+        <!-- Countdown -->
+        <div id="countdown" class="overlay countdown hidden" aria-hidden="true">
+          <span id="countdown-num">3</span>
+          <p>Get ready…</p>
+        </div>
+
+        <!-- Pause overlay -->
+        <div id="pause-overlay" class="overlay hidden">
+          <h2>Paused</h2>
+          <div class="overlay-actions">
+            <button id="pause-resume" class="btn btn-primary">Resume</button>
+            <button id="pause-restart" class="btn">Restart</button>
+            <button id="pause-quit" class="btn">Quit to menu</button>
+          </div>
+          <p class="overlay-note">Press <b>Space</b>, <b>P</b> or <b>Esc</b> to resume</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="dpad">
+          <button class="btn dpad-btn" data-dir="up" aria-label="Up">▲</button>
+          <button class="btn dpad-btn" data-dir="left" aria-label="Left">◀</button>
+          <button class="btn dpad-btn" data-dir="down" aria-label="Down">▼</button>
+          <button class="btn dpad-btn" data-dir="right" aria-label="Right">▶</button>
+        </div>
+        <div class="controls-btns">
+          <button id="pause" class="btn">Pause</button>
+          <button id="mute" class="btn" aria-label="Toggle sound">🔊</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ OPTIONS SCREEN ============ -->
+    <section class="screen options-screen hidden" id="options-screen" aria-label="Options">
+      <h2>Options</h2>
+
+      <fieldset class="opt-group">
+        <legend>Difficulty</legend>
+        <div class="opt-choices difficulty-choices" id="difficulty-choices" role="radiogroup" aria-label="Difficulty"></div>
+        <p class="opt-desc" id="difficulty-desc">…</p>
+      </fieldset>
+
+      <fieldset class="opt-group">
+        <legend>Snake color</legend>
+        <div class="opt-choices theme-choices" id="theme-choices" role="radiogroup" aria-label="Snake color"></div>
+      </fieldset>
+
+      <div class="opt-rows">
+        <label class="opt-row">
+          <span>Volume</span>
+          <input type="range" id="volume" min="0" max="100" step="1" value="100" />
+          <span id="volume-label" class="opt-val">100%</span>
+        </label>
+
+        <label class="opt-row">
+          <span>Countdown before play</span>
+          <input type="checkbox" id="countdown" checked />
+        </label>
+
+        <label class="opt-row">
+          <span>Reduce motion</span>
+          <input type="checkbox" id="reduced-motion" />
+        </label>
+      </div>
+
+      <div class="opt-actions">
+        <button id="options-done" class="btn btn-primary">Done</button>
+        <button id="options-reset" class="btn btn-ghost">Reset stats</button>
+      </div>
+    </section>
+
+    <!-- ============ RESULTS SCREEN ============ -->
+    <section class="screen results-screen hidden" id="results-screen" aria-label="Game over">
+      <h2 id="results-title">Game Over</h2>
+      <p id="results-newbest" class="newbest hidden">🏆 New record!</p>
+
+      <div class="results-grid">
+        <div class="res">Score <span id="res-score">0</span></div>
+        <div class="res">Best <span id="res-best">0</span></div>
+        <div class="res">Longest snake <span id="res-longest">0</span></div>
+      </div>
+      <p id="results-rank" class="rank-note hidden"></p>
+
+      <div class="highscores results-highscores" id="results-highscores">
+        <h3>High scores</h3>
+        <ol id="results-highscore-list"></ol>
+      </div>
+
+      <div class="results-actions">
+        <button id="results-again" class="btn btn-primary">Play again</button>
+        <button id="results-menu" class="btn">Menu</button>
+      </div>
+      <p class="menu-hint">Press <b>Enter</b> to play again · <b>Esc</b> for menu</p>
+    </section>
+
+    <!-- ============ HOW TO PLAY MODAL ============ -->
+    <div id="howto-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+      <div class="modal-card">
+        <h2 id="howto-title">How to play</h2>
+        <ul class="howto-list">
+          <li>Steer with <b>Arrows</b> / <b>WASD</b> (or swipe / D-pad on touch).</li>
+          <li>Eat the fruit to <b>grow</b> and score. Speed rises as you go.</li>
+          <li>Avoid the <b>walls</b> and your own <b>tail</b>.</li>
+          <li><b>Casual</b> gives you 3 lives and a brief grace window near walls.
+              On <b>Classic</b>/<b>Hardcore</b> walls are instant death.</li>
+          <li>Every <b>10 apples</b> is a milestone celebration. New fruit every <b>25</b>.</li>
+        </ul>
+        <button id="howto-close" class="btn btn-primary">Got it</button>
       </div>
     </div>
 
-    <div class="controls">
-      <div class="dpad">
-        <button class="btn dpad-btn" data-dir="up" aria-label="Up">▲</button>
-        <button class="btn dpad-btn" data-dir="left" aria-label="Left">◀</button>
-        <button class="btn dpad-btn" data-dir="down" aria-label="Down">▼</button>
-        <button class="btn dpad-btn" data-dir="right" aria-label="Right">▶</button>
-      </div>
-      <button id="pause" class="btn">Pause</button>
-      <button id="mute" class="btn" aria-label="Toggle sound">🔊</button>
-    </div>
+    <!-- Screen-reader live region for score/state announcements -->
+    <div id="sr-live" class="sr-only" aria-live="polite"></div>
   </main>
 
   <script type="module" src="main.js"></script>

@@ -11,6 +11,10 @@ import {
   hitsWall,
   loadHighScore,
   saveHighScore,
+  resolveDifficulty,
+  DIFFICULTIES,
+  DIFFICULTY_KEYS,
+  DEFAULT_DIFFICULTY,
   MAX_HIGH_SCORE,
   SPEED_STEP,
   SPEED_EVERY,
@@ -506,4 +510,136 @@ test('saveHighScore tolerates a throwing storage', () => {
     },
   };
   assert.doesNotThrow(() => saveHighScore(storage, 100));
+});
+
+// --- Difficulty configuration ------------------------------------------------
+
+test('three difficulties exist and share the same shape', () => {
+  assert.deepEqual(DIFFICULTY_KEYS, ['casual', 'classic', 'hardcore']);
+  for (const key of DIFFICULTY_KEYS) {
+    const d = DIFFICULTIES[key];
+    assert.equal(d.key, key);
+    assert.ok(typeof d.label === 'string' && d.label.length > 0);
+    assert.ok(d.cols > 0 && d.rows > 0);
+    assert.ok(d.lives >= 1);
+    assert.ok(d.startSpeed >= d.minSpeed);
+  }
+});
+
+test('hardcore is harsher: one life, no grace windows, bigger board', () => {
+  const h = DIFFICULTIES.hardcore;
+  assert.equal(h.lives, 1);
+  assert.equal(h.graceMs, 0);
+  assert.equal(h.wallGraceMs, 0);
+  assert.equal(h.selfGraceMs, 0);
+  assert.ok(h.cols > DIFFICULTIES.casual.cols);
+});
+
+test('resolveDifficulty handles keys, objects, legacy numbers, and garbage', () => {
+  assert.equal(resolveDifficulty('hardcore'), DIFFICULTIES.hardcore);
+  assert.equal(resolveDifficulty('classic'), DIFFICULTIES.classic);
+  assert.equal(resolveDifficulty(DIFFICULTIES.casual), DIFFICULTIES.casual);
+  // Legacy numeric cols → default difficulty with that board width.
+  const legacy = resolveDifficulty(25);
+  assert.equal(legacy.key, DEFAULT_DIFFICULTY.key);
+  assert.equal(legacy.cols, 25);
+  // Unknown input degrades to the default.
+  // @ts-ignore — deliberate bad string input
+  assert.equal(resolveDifficulty(/** @type {*} */ ('nonsense')), DEFAULT_DIFFICULTY);
+  // @ts-ignore — deliberate bad input
+  assert.equal(resolveDifficulty(null), DEFAULT_DIFFICULTY);
+});
+
+test('createInitialState respects the difficulty config', () => {
+  const casual = createInitialState('casual');
+  assert.equal(casual.lives, DIFFICULTIES.casual.lives);
+  assert.equal(casual.cols, DIFFICULTIES.casual.cols);
+  assert.equal(casual.speed, DIFFICULTIES.casual.startSpeed);
+
+  const hard = createInitialState('hardcore');
+  assert.equal(hard.lives, 1);
+  assert.equal(hard.cols, DIFFICULTIES.hardcore.cols);
+  assert.equal(hard.speed, DIFFICULTIES.hardcore.startSpeed);
+});
+
+test('hardcore delivers instant wall death (no grace window)', () => {
+  let s = createInitialState('hardcore');
+  s.status = 'running';
+  // Put the head one cell from the right wall, moving right.
+  const rows = s.rows;
+  s.snake = [
+    { x: s.cols - 1, y: Math.floor(rows / 2) },
+    { x: s.cols - 2, y: Math.floor(rows / 2) },
+    { x: s.cols - 3, y: Math.floor(rows / 2) },
+  ];
+  s.direction = 'right';
+  const after = tick(s);
+  assert.equal(after.status, 'over'); // single life lost instantly
+  assert.equal(after.lives, 0);
+});
+
+
+test('classic wall death costs a life with no park window', () => {
+  let s = createInitialState('classic');
+  s.status = 'running';
+  const rows = s.rows;
+  s.snake = [
+    { x: s.cols - 1, y: Math.floor(rows / 2) },
+    { x: s.cols - 2, y: Math.floor(rows / 2) },
+    { x: s.cols - 3, y: Math.floor(rows / 2) },
+  ];
+  s.direction = 'right';
+  const after = tick(s);
+  assert.equal(after.status, 'running'); // classic has 3 lives
+  assert.equal(after.lives, DIFFICULTIES.classic.lives - 1);
+  assert.equal(after.wallGrace, 0); // no forgiveness window
+});
+
+test('casual wall contact parks and grants the full grace window', () => {
+  let s = createInitialState('casual');
+  s.status = 'running';
+  const rows = s.rows;
+  s.snake = [
+    { x: s.cols - 1, y: Math.floor(rows / 2) },
+    { x: s.cols - 2, y: Math.floor(rows / 2) },
+    { x: s.cols - 3, y: Math.floor(rows / 2) },
+  ];
+  s.direction = 'right';
+  const after = tick(s);
+  assert.equal(after.status, 'running');
+  assert.equal(after.lives, DIFFICULTIES.casual.lives); // not lost yet
+  assert.equal(after.wallGrace, DIFFICULTIES.casual.wallGraceMs);
+});
+
+test('hardcore self-collision is instant death', () => {
+  let s = createInitialState('hardcore');
+  s.status = 'running';
+  s.snake = [
+    { x: 2, y: 2 },
+    { x: 2, y: 3 },
+    { x: 1, y: 3 },
+    { x: 1, y: 2 },
+  ];
+  s.direction = 'down'; // next head (2,3) is on the body
+  s.food = { x: 0, y: 0 };
+  const after = tick(s);
+  assert.equal(after.status, 'over');
+  assert.equal(after.selfGrace, 0);
+});
+
+test('casual self-collision parks in the grace window', () => {
+  let s = createInitialState('casual');
+  s.status = 'running';
+  s.snake = [
+    { x: 2, y: 2 },
+    { x: 2, y: 3 },
+    { x: 1, y: 3 },
+    { x: 1, y: 2 },
+  ];
+  s.direction = 'down';
+  s.food = { x: 0, y: 0 };
+  const after = tick(s);
+  assert.equal(after.status, 'running');
+  assert.equal(after.lives, DIFFICULTIES.casual.lives);
+  assert.equal(after.selfGrace, DIFFICULTIES.casual.selfGraceMs);
 });
