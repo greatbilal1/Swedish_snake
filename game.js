@@ -298,11 +298,8 @@ export function consumeInput(state) {
 }
 
 /**
- * Advance the game by one tick. Returns a new state.
- * @param {GameState} state
- * @returns {GameState}
- */
-/**
+ * Would the head land on the snake's own body? When the head is not eating,
+ * the tail vacates its cell on this same tick, so the tail cannot collide.
  * @param {GameState} state
  * @param {Point} head
  * @returns {boolean}
@@ -329,8 +326,8 @@ function bodyHit(state, head) {
  * short window before crashing — a silent moment to turn away. If the window
  * is zero (classic / hardcore) the wall is instant death.
  *
- * Self-collisions: same idea — a config.graceMs window to wriggle free, or
- * instant if the config disables it.
+ * Self-collisions: same idea — a config.selfGraceMs window to wriggle free,
+ * or instant if the config disables it.
  *
  * Growth: eating adds the new segment at the back — the head advances into
  * the food cell while the tail stays planted, so the body extends from the

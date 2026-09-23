@@ -521,7 +521,7 @@ export function createRenderer(canvas, theme = 'emerald') {
 
     if (face === 'happy') {
       // Happy closed eyes (^) and a big smile.
-      ctx.strokeStyle = 'snakeTheme.detail';
+      ctx.strokeStyle = snakeTheme.detail;
       ctx.lineWidth = Math.max(1.5, cell * 0.07);
       ctx.lineCap = 'round';
       for (const [ex, ey] of [[ex1, ey1], [ex2, ey2]]) {
@@ -534,7 +534,7 @@ export function createRenderer(canvas, theme = 'emerald') {
       ctx.stroke();
     } else if (face === 'dead') {
       // Dazed X eyes and a small open mouth.
-      ctx.strokeStyle = 'snakeTheme.detail';
+      ctx.strokeStyle = snakeTheme.detail;
       ctx.lineWidth = Math.max(1.5, cell * 0.07);
       ctx.lineCap = 'round';
       for (const [ex, ey] of [[ex1, ey1], [ex2, ey2]]) {
@@ -546,7 +546,7 @@ export function createRenderer(canvas, theme = 'emerald') {
         ctx.lineTo(ex - r, ey + r);
         ctx.stroke();
       }
-      ctx.fillStyle = 'snakeTheme.detail';
+      ctx.fillStyle = snakeTheme.detail;
       ctx.beginPath();
       ctx.arc(p.x, p.y + cell * 0.18, cell * 0.09, 0, Math.PI * 2);
       ctx.fill();
@@ -554,7 +554,7 @@ export function createRenderer(canvas, theme = 'emerald') {
       // Normal eyes with a periodic blink.
       const blink = now % 2400 < 140;
       if (blink) {
-        ctx.strokeStyle = 'snakeTheme.detail';
+        ctx.strokeStyle = snakeTheme.detail;
         ctx.lineWidth = Math.max(1.5, cell * 0.07);
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -582,7 +582,7 @@ export function createRenderer(canvas, theme = 'emerald') {
           case 'up': py = -cell * 0.06; break;
           case 'down': py = cell * 0.06; break;
         }
-        ctx.fillStyle = 'snakeTheme.detail';
+        ctx.fillStyle = snakeTheme.detail;
         ctx.beginPath();
         ctx.arc(ex1 + px, ey1 + py, cell * 0.085, 0, Math.PI * 2);
         ctx.fill();
@@ -623,7 +623,7 @@ export function createRenderer(canvas, theme = 'emerald') {
     ctx.fill();
 
     // Knocked-out X eyes.
-    ctx.strokeStyle = 'snakeTheme.detail';
+    ctx.strokeStyle = snakeTheme.detail;
     ctx.lineWidth = Math.max(1.5, cell * 0.07);
     ctx.lineCap = 'round';
     for (const [ex, ey] of [
@@ -640,7 +640,7 @@ export function createRenderer(canvas, theme = 'emerald') {
     }
 
     // Small open mouth.
-    ctx.fillStyle = 'snakeTheme.detail';
+    ctx.fillStyle = snakeTheme.detail;
     ctx.beginPath();
     ctx.arc(0, cell * 0.17, cell * 0.09, 0, Math.PI * 2);
     ctx.fill();

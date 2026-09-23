@@ -13,7 +13,6 @@ import {
   DIFFICULTY_KEYS,
   DIFFICULTIES,
   DEFAULT_DIFFICULTY,
-  START_LIVES,
 } from './game.js';
 import { createRenderer, FRUITS, FRUIT_EVERY, fruitIndexFor } from './renderer.js';
 import { attachKeyboard, attachTouch } from './input.js';
@@ -70,6 +69,7 @@ const resScore = $('res-score');
 const resBest = $('res-best');
 const resLongest = $('res-longest');
 const resRank = $('results-rank');
+const resStats = $('results-stats');
 const resultsHighscores = $('results-highscores');
 const resultsHighscoreList = $('results-highscore-list');
 
@@ -169,6 +169,11 @@ function refreshResults() {
     resRank.textContent = '';
   }
   resRank.classList.toggle('hidden', !(lastRank > 0 && lastRank <= 10));
+  // Lifetime stats — persisted across runs, so the results screen shows the
+  // long-term picture alongside this run's score.
+  resStats.textContent =
+    `Lifetime: ${stats.gamesPlayed} games · ${stats.totalApples} apples · ` +
+    `longest snake ${stats.bestSnake}`;
   // Show the top-10 leaderboard with dates after the run.
   if (leaderboard && leaderboard.length > 0) {
     resultsHighscores.classList.remove('hidden');
