@@ -15,18 +15,15 @@ suite and strict type checking.
 
 | Main menu | Gameplay |
 |:---------:|:--------:|
-| ![Main menu](docs/screenshots/menu.png) | ![Gameplay](docs/screenshots/gameplay.png) |
+<img width="512" height="552" alt="image" src="https://github.com/user-attachments/assets/7e9863c4-35ca-4270-899f-b27ff4216562" />
 
-| Options | Results |
-|:-------:|:-------:|
-| ![Options](docs/screenshots/options.png) | ![Results](docs/screenshots/results.png) |
+<img width="648" height="472" alt="image" src="https://github.com/user-attachments/assets/20318edf-1eba-4c33-9e03-722924fafa85" />
 
-<details>
-<summary>How to play</summary>
 
-![How to play](docs/screenshots/how-to-play.png)
+<img width="483" height="670" alt="image" src="https://github.com/user-attachments/assets/353b0003-09aa-491f-bb4e-301e505bd893" />
 
-</details>
+
+
 
 ---
 
