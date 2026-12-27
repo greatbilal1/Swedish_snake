@@ -13,17 +13,11 @@ suite and strict type checking.
 
 ## Screenshots
 
-| Main menu | Gameplay |
-|:---------:|:--------:|
-<img width="512" height="552" alt="image" src="https://github.com/user-attachments/assets/7e9863c4-35ca-4270-899f-b27ff4216562" />
-
-<img width="648" height="472" alt="image" src="https://github.com/user-attachments/assets/20318edf-1eba-4c33-9e03-722924fafa85" />
-
-
-<img width="483" height="670" alt="image" src="https://github.com/user-attachments/assets/353b0003-09aa-491f-bb4e-301e505bd893" />
-
-
-
+<p>
+  <img src="https://github.com/user-attachments/assets/7e9863c4-35ca-4270-899f-b27ff4216562" width="260" alt="Snake screen 1">
+  <img src="https://github.com/user-attachments/assets/20318edf-1eba-4c33-9e03-722924fafa85" width="260" alt="Snake screen 2">
+  <img src="https://github.com/user-attachments/assets/353b0003-09aa-491f-bb4e-301e505bd893" width="260" alt="Snake screen 3">
+</p>
 
 ---
 
@@ -32,8 +26,8 @@ suite and strict type checking.
 No build step, no install required to play.
 
 ```sh
-git clone <your-repo-url> snake-web
-cd snake-web
+git clone https://github.com/greatbilal1/Swedish_snake.git
+cd Swedish_snake
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
